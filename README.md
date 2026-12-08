@@ -18,6 +18,7 @@ results/                       result CSV files (CC BY 4.0)
   fps_sr_matched_260825.csv    inference speed measurement
   dataset_summary.csv          image / annotation counts per split
   training_config.yaml         training hyperparameters of all models
+MANIFEST.csv                   files and SHA256 of the v1.3 release assets
 code/                          analysis scripts (AGPL-3.0)
   config.py                    data / weight / output paths (environment variables)
 ```
@@ -282,7 +283,60 @@ Paths are set in `code/config.py` through `RES_SWEEP_ROOT` (weights, labels, out
 `PIXEL_DATA_ROOT` (COCO-format test/val sets) and `EXTRA_TEST_DATA_ROOT` (additional test set, not
 distributed); training run folders are expected under
 `RES_SWEEP_ROOT` (`runs/`, `outputs_pixel_AB/`), and the output folders of the new scripts are set in `config.py`.
-Model weights and prediction files (.pkl) are not included, so a full re-run is not possible.
+Model weights and prediction files (.pkl) are not stored in the repository; they are attached to the
+[v1.3 release](../../releases/tag/v1.3) (see below). Training run folders and the images of the additional
+test set are not distributed.
+
+## Release v1.3 assets
+
+The [v1.3 release](../../releases/tag/v1.3) holds the checkpoints of every model behind the reported results
+and the stored predictions the metrics were computed from. Images are not included in any asset.
+`MANIFEST.csv` (in this repository) lists each zip with its SHA256 and size, and every file inside the zips with
+model kind, training resolution or range, seed and SHA256.
+
+| Asset | Contents | Files |
+|---|---|---|
+| `ckpt_SR_best_0128-0384.zip`, `ckpt_SR_best_0448-0736.zip`, `ckpt_SR_best_1024-1600.zip` | SR models (best checkpoint), 128–1600 px, seeds 0–7 | 3 × 24 |
+| `ckpt_MR_448-736_448-1024_448-1280.zip`, `ckpt_MR_448-1600_384-1600_128-1600.zip` | MR models (best checkpoint), 6 training ranges, seeds 0–7 | 2 × 24 |
+| `ckpt_AUG_0512.zip`, `ckpt_AUG_1600.zip` | Augmentation ablation (mosaic0, scale0, mosaic0_scale0) at 512 / 1600 px, seeds 0–7 | 2 × 24 |
+| `ckpt_SR_last_0128-0384.zip`, `ckpt_SR_last_0448-0736.zip`, `ckpt_SR_last_1024-1600.zip` | SR models, epoch-100 checkpoint (`last`) used in the best / last comparison (`s3_*`, `s8_*`) | 3 × 24 |
+| `pred_SR_best_test_val.zip` | `preds/`: SR predictions on test / val (all predictions with confidence ≥ 0.001); `iouall/`: IoU caches of `r1_common.py` | 144 + 144 |
+| `pred_SR_last_test_val.zip` | `preds_last/`: predictions of the `last` checkpoints (`s3_*`) | 144 |
+| `pred_SR_tiling_gtassigned.zip` | `tiles/`: tiled inference with ground-truth-assigned tiles (`s7_*`) | 240 |
+| `pred_SR_tiling_merged.zip` | `x1/`, `x1_eval_raw.pkl`: tiled inference with merged predictions (`x1_*`) | 187 |
+| `pred_AUG_test_val.zip` | `preds/`, `iouall/`: augmentation ablation predictions on test / val (`aug8_*`) | 96 + 96 |
+| `pred_additional_test.zip` | `new20_*`: MR and SR models on the additional test set; `test20_*`: seed-0 test-set baseline check (`x2_*`) | 261 |
+| `pred_instances_test_val_csv.zip` | Per-instance sizes, matched pairs, per-cell counts and detection heads of the SR matched and MR models on test / val from `unified_4cm_260914.py` (CSV) | 4 |
+
+Checkpoint names (240 checkpoints in total):
+
+- `SR_{res}_seed{s}.pt`: SR model trained at `res` px (4 digits), e.g. `SR_0512_seed0.pt`
+- `SR_{res}_seed{s}_last.pt`: epoch-100 checkpoint of the same run
+- `MR_{lo}-{hi}_seed{s}.pt`: MR model with training range `lo`–`hi` px, e.g. `MR_448-1024_seed0.pt`
+- `AUG_{condition}_{res}_seed{s}.pt`: augmentation ablation, e.g. `AUG_mosaic0_0512_seed0.pt`
+- `SR_0736_*`: the original run name is R720 and the training resolution is 736 px (`imgsz` 720 was rounded up to a
+  multiple of the stride 32 by Ultralytics). The prediction files keep the file names read by the code, so `720` in a
+  prediction file name (e.g. `preds/test_720_s0.pkl`) is this model.
+
+Checkpoints are Ultralytics checkpoints without optimizer state; path values in the stored training arguments
+(`data`, `project`, `save_dir`) were reduced to their last component, the weights are unchanged.
+Prediction files are Python pickles holding masks as COCO RLE, scores, areas, major axes, detection heads and IoU
+matrices (no image data); the `ckpt` field gives the checkpoint file name in this release. The folders inside each
+zip correspond to the cache folders the scripts read (`results_review_261026/preds/`, `results_review_r1_261116/cache/`,
+`results_review_r1_extra_261123/cache/`, `results_review_r1_aug_261119/cache/`).
+The 9 × 9 cross-resolution evaluation, the MR models on the test and validation sets, the NMS IoU analysis, the
+pre-NMS confidences per detection head and the latency measurements were computed directly during evaluation, so
+there are no separate prediction files for them.
+
+```python
+from ultralytics import YOLO
+
+model = YOLO("SR_0512_seed0.pt")
+results = model.predict("image.jpg", imgsz=512, conf=0.5, retina_masks=True)
+
+import pickle  # load pickles only from a trusted source
+cell = pickle.load(open("preds/test_512_s0.pkl", "rb"))
+```
 
 ## Environment
 
