@@ -190,7 +190,7 @@ Seed 0, FP32, test images in memory, 10 warm-up and 100 timed runs, NMS at confi
 `total` = pre + fwd + post + merge.
 
 **MR training ranges (`x2_*`).** The six MR schemes at inference 448/512/736/1024 and SR models at the same
-resolutions (matched; SR-736 = model trained at 720 px, inferred at 736 px), plus SR-1600@1600, seeds 0–7,
+resolutions (matched; SR-736 = model trained and inferred at 736 px (run name R720, see Release v1.3 assets)), plus SR-1600@1600, seeds 0–7,
 evaluated under P0 (t = 0.5, IoU 0.5 greedy, 4 cm) on the test set, the validation set and an additional test
 set. Dataset labels: `test`, `val`, and `new20_260623` / `new20_*` = **additional test set**: 20 images taken at
 the same site and on the same day as the test set, with 121 clods ≥ 4 cm, not used for training, validation or
